@@ -22,6 +22,7 @@
 - [Limitations](#limitations)
 - [Lessons Learned](#lessons-learned)
 - [Future Directions](#future-directions)
+- [License](#license)
 
 ## Overview
 
@@ -145,7 +146,7 @@ Run `notebooks/eda.ipynb` from the top. Skip the code cells in **Note: Grid Sear
 - This creates Scout and Vanguard in `model/`. Each trained in under 15 seconds on the test PC.
 - Nova needs the grid search, which takes 30 to 73 minutes according to the notes in the notebook. It uses all CPU cores.
 - A `DtypeWarning` about mixed types is expected.
-- The chart cells rewrite image files in `img/`. To put the originals back, run `git restore img` from the repository folder.
+- Running and saving the notebook changes it and the image files in `img/`. To put the originals back, run `git restore img notebooks` from the repository folder.
 - `notebooks/mvp_test.ipynb` is a test notebook. It does not create models, and it needs Nova's model file.
 
 **7. Run the app**
@@ -214,14 +215,14 @@ The test set has 36,339 incidents: 4,012 failed and 32,327 successful (80/20 str
 | Model | Accuracy | Failed attacks caught | Failed: precision / recall / F1 | Successful: precision / recall / F1 |
 |---|---|---|---|---|
 | Scout (logistic regression) | 89.29% | 263 of 4,012 | 0.649 / 0.066 / 0.119 | 0.896 / 0.996 / 0.943 |
-| Vanguard (random forest) | 89.11% | 1,000 of 4,012 | 0.514 / 0.249 / 0.336 | 0.912 / 0.971 / 0.941 |
+| Vanguard (random forest) | 89.12% | 996 of 4,012 | 0.516 / 0.248 / 0.335 | 0.912 / 0.971 / 0.941 |
 | Nova (tuned random forest)* | 89% | recall 0.26 of 4,012 | 0.51 / 0.26 / 0.34 | 0.91 / 0.97 / 0.94 |
 
 \* Nova's numbers are from the saved run's classification report in `notebooks/eda.ipynb`, which is rounded to two decimals.
 
 **All three models beat the baseline by less than half a percentage point.** The hard, valuable problem is the minority class: failed attacks. Nova's grid search optimized precision on the majority class (success), but recall on failed attacks is the metric that matters.
 
-Vanguard has no fixed seed, so its numbers change slightly each run.
+Vanguard uses `random_state=42`, so its numbers repeat with the pinned packages.
 
 ### Confusion Matrix
 
@@ -234,7 +235,7 @@ Rows are actual outcomes and columns are predictions. "Positive" means success.
 - **Bottom-left (false negative):** successful attack, predicted failed
 - **Bottom-right (true positive):** successful attack, predicted successful
 
-The second image is the untuned random forest (Vanguard) from an earlier run (990 failed attacks caught), although its title mentions hyperparameters.
+The second image is the untuned random forest (Vanguard).
 
 ![cm_lr](img/cm_lr.png)
 ![cm_rfc](img/cm_rf.png)
@@ -274,7 +275,7 @@ After fitting and evaluating my three models (log_reg, rfc, and bm), I preserved
 >- Accuracy
 >- Author Information
 
-The saved metadata hard-codes the trained date and the 0.89 accuracy. The files in `model/` may come from different runs.
+The notebook saves the training date and the test accuracy of that run. The files in `model/` may come from different runs.
 
 
 ## Streamlit
@@ -333,5 +334,6 @@ From this capstone, I learned how to build end-to-end ML workflows—from data c
 
 While the current MVP iteration provides a **live demonstration** of an interactive risk assessment with fixed dataset, it only calculates a **single scenario** at a time. **MVP+** could incorporate **fixed input(s) with variation(s)** to evaluate how the model's confidence and accuracy change across different input variations. Further development could include generating a **printable, reportable output** and data visualization(s) with a standardized template, allowing users to document and share the assessment results effectively to non-technical audiences. **MVP++** could explore **live data integration** to support real-world security decision-making; however, **data sovereignty and regulatory constraints** may pose significant challenges.
 
+## License
 
-
+The code is under the [MIT License](LICENSE). The GTD data has its own terms and is not included.
