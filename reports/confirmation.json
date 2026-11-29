@@ -1,0 +1,56 @@
+{
+  "run_at": "2026-11-29T12:23:58-05:00",
+  "results": {
+    "vanguard": {
+      "threshold": 0.5726150793650794,
+      "baseline_accuracy": 0.8895952007485071,
+      "accuracy": 0.892814882082611,
+      "failed_precision": 0.5385629531970996,
+      "failed_recall": 0.20363908275174478,
+      "failed_f1": 0.29553264604810997,
+      "success_precision": 0.9082476595255873,
+      "success_recall": 0.9783462740124355,
+      "success_f1": 0.9419946685728753,
+      "failed_pr_auc": 0.3773669351745655,
+      "confusion": [
+        [
+          817,
+          3195
+        ],
+        [
+          700,
+          31627
+        ]
+      ]
+    },
+    "hgb": {
+      "threshold": 0.34298646197949756,
+      "baseline_accuracy": 0.8895952007485071,
+      "accuracy": 0.8938881091939789,
+      "failed_precision": 0.537864077669903,
+      "failed_recall": 0.2761714855433699,
+      "failed_f1": 0.36495388669301715,
+      "success_precision": 0.9152834096677266,
+      "success_recall": 0.9705509326569122,
+      "success_f1": 0.9421073176590697,
+      "failed_pr_auc": 0.42217182040194945,
+      "confusion": [
+        [
+          1108,
+          2904
+        ],
+        [
+          952,
+          31375
+        ]
+      ]
+    }
+  },
+  "recall_gain": 0.07253240279162512,
+  "gain_interval_95": [
+    0.060069790628115655,
+    0.08574277168494517
+  ],
+  "passed": true,
+  "below_precision_floor": []
+}

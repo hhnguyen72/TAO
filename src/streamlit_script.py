@@ -21,11 +21,40 @@ MONTHS = [
     "July", "August", "September", "October", "November", "December"
 ]
 
-# name: (model type, file name, title of its feature table)
+NOTEBOOK = "run notebooks/eda.ipynb first"
 MODELS = {
-    "Scout": ("Logistic Regression", "lg_terrorist_success_rate.joblib", "Coefficients"),
-    "Vanguard": ("Random Forest", "rfc_terrorist_success_rate.joblib", "Feature importances"),
-    "Nova": ("Tuned Random Forest", "bm_terrorist_success_rate.joblib", "Feature importances"),
+    "Scout": {
+        "type": "Logistic Regression",
+        "file": "lg_terrorist_success_rate.joblib",
+        "table": "Coefficients",
+        "how_to_train": NOTEBOOK,
+        "good": "few false failure alarms (precision 0.65 on failed attacks).",
+        "bad": "it finds only 7% of failed attacks.",
+    },
+    "Vanguard": {
+        "type": "Random Forest",
+        "file": "rfc_terrorist_success_rate.joblib",
+        "table": "Feature importances",
+        "how_to_train": NOTEBOOK,
+        "good": "it finds about 25% of failed attacks.",
+        "bad": "about half of its failure alarms are wrong, and it leans on Year and Month.",
+    },
+    "Nova": {
+        "type": "Tuned Random Forest",
+        "file": "bm_terrorist_success_rate.joblib",
+        "table": "Feature importances",
+        "how_to_train": NOTEBOOK,
+        "good": "it finds about 26% of failed attacks.",
+        "bad": "tuning did not beat Vanguard's accuracy, and it was scored on the majority class.",
+    },
+    "HGB": {
+        "type": "Gradient Boosting (v2)",
+        "file": "v2_hgb.joblib",
+        "table": None,
+        "how_to_train": "run python src/train.py --model hgb --tune first",
+        "good": "it finds 28% of failed attacks at 0.54 precision, the highest F1 of the four.",
+        "bad": "it still misses 72% of failed attacks, and it has no feature table.",
+    },
 }
 
 # Randomizer modes
@@ -88,16 +117,26 @@ def load_model(model_path, modified_time):
 def load_available_models():
     """Return {name: saved model}, with None when the file is missing."""
     loaded = {}
-    for name, (_, file_name, _) in MODELS.items():
-        path = MODEL_DIR / file_name
+    for name, info in MODELS.items():
+        path = MODEL_DIR / info["file"]
         loaded[name] = load_model(path, path.stat().st_mtime) if path.exists() else None
     return loaded
+
+
+def predict_classes(saved_model, inputs):
+    """Predicted classes. Models with a saved threshold predict failure at or above it."""
+    model = saved_model['model']
+    threshold = saved_model['metadata'].get('threshold')
+    if threshold is None:
+        return model.predict(inputs)
+    failure = model.predict_proba(inputs)[:, list(model.classes_).index(0)]
+    return np.where(failure >= threshold, 0, 1)
 
 
 def predict_w_model(saved_model, input_df):
     """Return the predicted class (1 = success, 0 = failure) and its confidence score."""
     model = saved_model['model']
-    prediction = int(model.predict(input_df)[0])
+    prediction = int(predict_classes(saved_model, input_df)[0])
     probabilities = model.predict_proba(input_df)[0]
     confidence = probabilities[list(model.classes_).index(prediction)]
     return prediction, float(confidence)
@@ -119,7 +158,7 @@ def pick_varied_incident(incidents, saved_models):
     predicts_failure = np.zeros(len(sample), dtype=bool)
     for saved in saved_models.values():
         if saved is not None:
-            predicts_failure |= saved['model'].predict(sample[FEATURES]) == 0
+            predicts_failure |= predict_classes(saved, sample[FEATURES]) == 0
 
     wanted = sample[predicts_failure == (np.random.random() < 0.5)]
     if wanted.empty:
@@ -211,12 +250,12 @@ def show_recorded_outcome(input_df):
 
 def show_prediction(name, saved_model, input_df):
     """Show one model's prediction and feature table. Returns the prediction, or None."""
-    model_type, _, table_title = MODELS[name]
+    info = MODELS[name]
     st.subheader(name)
-    st.caption(model_type)
+    st.caption(info["type"])
 
     if saved_model is None:
-        st.error("Model file not found: run notebooks/eda.ipynb first")
+        st.error(f"Model file not found: {info['how_to_train']}")
         return None
 
     prediction, confidence = predict_w_model(saved_model, input_df)
@@ -230,8 +269,15 @@ def show_prediction(name, saved_model, input_df):
         unsafe_allow_html=True
     )
 
-    with st.expander(table_title):
-        st.dataframe(saved_model['coefficients'], width="stretch")
+    threshold = saved_model['metadata'].get('threshold')
+    if threshold is not None:
+        st.caption(f"Predicts failure when its failure score is at least {threshold:.2f}, so confidence can be below 50%.")
+    st.caption(f"**Good at:** {info['good']}")
+    st.caption(f"**Bad at:** {info['bad']}")
+
+    if info["table"]:
+        with st.expander(info["table"]):
+            st.dataframe(saved_model['coefficients'], width="stretch", hide_index=True)
     return prediction
 
 
