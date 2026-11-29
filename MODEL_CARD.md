@@ -10,9 +10,9 @@ A histogram gradient boosting classifier that predicts whether a recorded attack
 
 ## Data
 
-- Global Terrorism Database (GTD), 181,691 incidents from 1970 to 2017. It is not included in this repository. START's terms allow non-commercial research and restrict redistribution of the raw data.
+- Global Terrorism Database (GTD), 181,691 incidents from 1970 to 2017. It is not included in this repository. START's terms allow non-commercial research and do not allow the raw data to be posted publicly. The README has START's citation.
 - **Features (7):** Year, Month, Region, Attack_Type, Weapon_Type, ismilitary, Nationality.
-- **Target:** `success`. About 11% of incidents failed. Success means the attack took place, not that it caused casualties.
+- **Target:** `success`. About 11% of incidents failed. Success follows the GTD's own coding. Failed attacks were attempted but not recorded as successful.
 - **Split:** seed 42, stratified 60/20/20 (109,014 train, 36,338 validation, 36,339 test). The test rows are the ones used by the original notebook.
 
 ## Data limits
