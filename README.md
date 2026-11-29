@@ -155,7 +155,7 @@ cd src
 streamlit run app.py --server.address localhost
 ```
 
-The app opens on Scout. If a model file is missing, the app tells you to run the notebook first.
+The app runs Scout, Vanguard and Nova side by side. If a model file is missing, that model tells you to run the notebook first. **Randomize inputs** fills in a scenario.
 
 > **Security:** keep `--server.address localhost`. Without it, Streamlit listens on your whole local network.
 

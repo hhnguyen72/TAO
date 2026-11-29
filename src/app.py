@@ -1,18 +1,21 @@
-import numpy as np
-import pandas as pd
+"""TRA - Terrorist Risk Assessor. Run from this folder:
+
+    streamlit run app.py --server.address localhost
+"""
 import streamlit as st
-import joblib
-# Remember streamlit run .py
 
-# loading script
-from streamlit_script import MODEL_DIR, loading_df, input_data_sl, predict_w_model
-
-# Scout is first, so it is the default model
-models_path = {
-    "Logistic Regression - Scout" : MODEL_DIR / 'lg_terrorist_success_rate.joblib',
-    "Random Forrest Classification - Vanguard " : MODEL_DIR / 'rfc_terrorist_success_rate.joblib',
-    "Best Model - Nova" : MODEL_DIR / 'bm_terrorist_success_rate.joblib'
-}
+from streamlit_script import (
+    DATA_PATH,
+    held_out_incidents,
+    input_data_sl,
+    input_options,
+    load_available_models,
+    loading_df,
+    show_all_predictions,
+    show_dataset,
+    show_randomizer,
+    show_recorded_outcome,
+)
 
 st.set_page_config(
     page_title="TRA - Terrorist Risk Assessor",
@@ -20,58 +23,27 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+if not DATA_PATH.exists():
+    st.error(f"Dataset not found: save the GTD CSV as data/{DATA_PATH.name}")
+    st.stop()
+
 df = loading_df()
-tab1, tab2 = st.tabs(["Model", "Dataset"])
+options = input_options(df)
+incidents = held_out_incidents(df)
+saved_models = load_available_models()
 
-with tab1:
+model_tab, dataset_tab = st.tabs(["Model", "Dataset"])
+
+with model_tab:
     st.title("TRA – Terrorist Risk Assessor")
-    st.write("Predicts the likelihood of terrorist attack success using structured historical indicators")
-    st.markdown("<br>", unsafe_allow_html=True)
+    st.write("Predicts whether an attack succeeds or fails, using structured historical indicators")
 
-    streamlit_input = input_data_sl(df)
-    st.markdown("<br>", unsafe_allow_html=True)
+    show_randomizer(incidents, options, saved_models)
+    scenario = input_data_sl(options)
 
-    selected_model_name = st.selectbox("Deploy a model for prediction:", list(models_path.keys()))
-    selected_model_path = models_path[selected_model_name]
-    model_result = predict_w_model(streamlit_input, selected_model_path)
+    st.divider()
+    show_recorded_outcome(scenario)
+    show_all_predictions(saved_models, scenario)
 
-    if model_result is not None:
-        st.write("Model Coefficients:")
-        st.dataframe(
-            model_result['coefficients'],
-            use_container_width=True
-        )
-
-
-with tab2:
-    st.title("Dataset")
-
-    cols = st.columns(3)
-    with cols[0]:
-        st.subheader("Source & References")
-        st.markdown(
-                "**Authors:** The Study of Terrorism and Responses to Terrorism (START)  \n"
-                "**Dataset:** [Global Terrorism Database (GTD)](https://www.kaggle.com/datasets/START-UMD/gtd)  \n"
-                 "**Additional Resources:**  \n"
-                "[GTD Codebook](https://www.start.umd.edu/sites/default/files/2024-10/Codebook.pdf)  \n"
-                "[UMD START – GTD Portal](https://www.start.umd.edu/data-tools/GTD#Top)"
-        )
-
-    with cols[1]:
-        st.subheader("Cleaned Dataset")
-        st.markdown(
-                    f"- Numerical Columns: [Year, Month, ismilitary, success]  \n"
-                    f"- Categorical Columns: [Region, Attack_Type, Weapon_Type, Nationality]  \n"
-                    f"- Columns, Rows After Cleaning: {df.shape}"
-        )
-        st.markdown("<br>", unsafe_allow_html=True)
-
-    with cols[2]:
-        st.subheader("Dataset Scope & Limits")
-        st.markdown(
-                    "- Historical terrorism data stops at 2017  \n"
-        "- Reporting bias may lead to underreported incidents  \n"
-        "- Suitable for training, pattern analysis, and baseline risk modeling for global terrorism"
-        )
-    
-    st.dataframe(df)
+with dataset_tab:
+    show_dataset(df)

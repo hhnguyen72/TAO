@@ -1,18 +1,50 @@
-import pandas as pd 
-import numpy as np
-import streamlit as st
-import joblib
+"""Functions for the TRA app: load data and models, collect inputs, predict, display."""
 from pathlib import Path
 
+import joblib
+import numpy as np
+import pandas as pd
+import streamlit as st
+from sklearn.model_selection import train_test_split
+
+# ---------- Settings ----------
 # Paths are built from this file's location, so the app runs from any folder
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = REPO_ROOT / "data" / "globalterrorismdb_0718dist.csv"
 MODEL_DIR = REPO_ROOT / "model"
 
+TARGET = "success"
+FEATURES = ["Year", "Month", "Region", "Attack_Type", "Weapon_Type", "ismilitary", "Nationality"]
+YEAR_MIN, YEAR_MAX = 1970, 2017
+MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+]
 
+# name: (model type, file name, title of its feature table)
+MODELS = {
+    "Scout": ("Logistic Regression", "lg_terrorist_success_rate.joblib", "Coefficients"),
+    "Vanguard": ("Random Forest", "rfc_terrorist_success_rate.joblib", "Feature importances"),
+    "Nova": ("Tuned Random Forest", "bm_terrorist_success_rate.joblib", "Feature importances"),
+}
+
+# Randomizer modes
+VARIED = "Varied predictions"
+BALANCED = "Balanced real incidents"
+ANY_COMBINATION = "Any combination"
+RANDOM_MODES = {
+    VARIED: "Real incidents, chosen so about half have at least one model predicting failure. "
+            "This is a demo mix, not how often attacks fail.",
+    BALANCED: "Real incidents, chosen so about half actually failed.",
+    ANY_COMBINATION: "Every input is picked independently. The combination may be unrealistic.",
+}
+
+
+# ---------- Data ----------
 @st.cache_data
 def loading_df():
-    df = pd.read_csv(DATA_PATH)
+    """Load the GTD CSV and keep the columns the models use."""
+    df = pd.read_csv(DATA_PATH, low_memory=False)
 
     # Rename columns for ML use
     df = df.rename(columns={
@@ -26,94 +58,224 @@ def loading_df():
 
     # Military target mapping (do this before selecting columns)
     df['ismilitary'] = (df['targtype1_txt'] == 'Military').astype(int)
-
-    # Select only relevant columns
-    df = df[['Year', 'Month', 'Region', 'Attack_Type',
-             'Weapon_Type', 'ismilitary', 'Nationality', 'success']]
-    return df
+    return df[FEATURES + [TARGET]]
 
 
-def input_data_sl(df):
-    regions = sorted(df['Region'].dropna().unique())
-    attack_types = sorted(df['Attack_Type'].dropna().unique())
-    weapon_types = sorted(df['Weapon_Type'].dropna().unique())
-    nationalities = sorted(df['Nationality'].dropna().unique())
-    months = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    ]
-
-    # 
-    cols = st.columns(3)
-
-    with cols[0]:
-        st.subheader("Temporal Context")
-        year = st.slider("Year of Incident", 1970, 2017, 1970)
-        month_index = st.selectbox("Month of Incident", options=list(range(12)), format_func=lambda x: months[x])
-
-    # Spatial and Tactical
-    with cols[1]:
-        st.subheader("Operational Characteristics")
-        region = st.selectbox("Region of Incident", options=regions)
-        atk_type = st.selectbox("Attack Method", options=attack_types)
-        weapon_type = st.selectbox("Weapon Used", options=weapon_types)
-
-    # Target Details
-    with cols[2]:
-        st.subheader("Target Profile")
-        st.markdown("<br>", unsafe_allow_html=True)
-        is_military = st.checkbox("Target is Military Personnel", value=True)
-        nationality = st.selectbox("Target Nationality", options=nationalities)
-
-    # Build DataFrame
-    input_data_df = pd.DataFrame([{
-        'Year': year,
-        'Month': month_index + 1,
-        'Region': region,
-        'Attack_Type': atk_type,
-        'Weapon_Type': weapon_type,
-        'ismilitary': int(is_military),
-        'Nationality': nationality
-    }])
-    return input_data_df
+@st.cache_data
+def held_out_incidents(df):
+    """Incidents in the notebook's test split, so the models did not train on these rows."""
+    _, test_index = train_test_split(
+        df.index, test_size=0.2, random_state=42, stratify=df[TARGET]
+    )
+    test = df.loc[test_index]
+    # The app has no input for an unknown month or nationality
+    return test[(test['Month'] > 0) & test['Nationality'].notna()]
 
 
+def input_options(df):
+    """Sorted choices for each dropdown."""
+    columns = ["Region", "Attack_Type", "Weapon_Type", "Nationality"]
+    return {col: sorted(df[col].dropna().unique()) for col in columns}
+
+
+# ---------- Models ----------
 @st.cache_resource
 def load_model(model_path, modified_time):
     # modified_time is part of the cache key, so a retrained file is reloaded
     return joblib.load(model_path)
 
 
-def predict_w_model(streamlit_input, model_path):
-    model_path = Path(model_path)
-    if not model_path.exists():
+def load_available_models():
+    """Return {name: saved model}, with None when the file is missing."""
+    loaded = {}
+    for name, (_, file_name, _) in MODELS.items():
+        path = MODEL_DIR / file_name
+        loaded[name] = load_model(path, path.stat().st_mtime) if path.exists() else None
+    return loaded
+
+
+def predict_w_model(saved_model, input_df):
+    """Return the predicted class (1 = success, 0 = failure) and its confidence score."""
+    model = saved_model['model']
+    prediction = int(model.predict(input_df)[0])
+    probabilities = model.predict_proba(input_df)[0]
+    confidence = probabilities[list(model.classes_).index(prediction)]
+    return prediction, float(confidence)
+
+
+# ---------- Randomizer ----------
+def set_inputs(values):
+    """Copy a {feature: value} set into the input widgets."""
+    st.session_state["Year"] = int(values["Year"])
+    st.session_state["Month"] = int(values["Month"])
+    st.session_state["ismilitary"] = bool(values["ismilitary"])
+    for col in ["Region", "Attack_Type", "Weapon_Type", "Nationality"]:
+        st.session_state[col] = str(values[col])
+
+
+def pick_varied_incident(incidents, saved_models):
+    """Pick an incident so about half the draws have a model predicting failure."""
+    sample = incidents.sample(min(400, len(incidents)))
+    predicts_failure = np.zeros(len(sample), dtype=bool)
+    for saved in saved_models.values():
+        if saved is not None:
+            predicts_failure |= saved['model'].predict(sample[FEATURES]) == 0
+
+    wanted = sample[predicts_failure == (np.random.random() < 0.5)]
+    if wanted.empty:
+        wanted = sample
+    return wanted.sample(1).iloc[0]
+
+
+def randomize_inputs(incidents, options, saved_models):
+    """Button callback: fill every input using the selected randomizer mode."""
+    mode = st.session_state["random_mode"]
+
+    if mode == ANY_COMBINATION:
+        values = {col: np.random.choice(choices) for col, choices in options.items()}
+        values["Year"] = np.random.randint(YEAR_MIN, YEAR_MAX + 1)
+        values["Month"] = np.random.randint(1, 13)
+        values["ismilitary"] = np.random.randint(0, 2)
+        st.session_state["recorded"] = None
+    else:
+        if mode == BALANCED:
+            outcome = np.random.randint(0, 2)
+            values = incidents[incidents[TARGET] == outcome].sample(1).iloc[0]
+        else:
+            values = pick_varied_incident(incidents, saved_models)
+        st.session_state["recorded"] = {
+            "inputs": {col: values[col] for col in FEATURES},
+            "outcome": int(values[TARGET]),
+        }
+
+    set_inputs(values)
+
+
+# ---------- Display ----------
+def show_randomizer(incidents, options, saved_models):
+    """Randomizer mode, button and an explanation of the mode."""
+    mode = st.radio("Randomizer mode", list(RANDOM_MODES), horizontal=True, key="random_mode")
+    st.button(
+        "🎲 Randomize inputs",
+        on_click=randomize_inputs,
+        args=(incidents, options, saved_models),
+    )
+    st.caption(RANDOM_MODES[mode])
+
+
+def input_data_sl(options):
+    """Show the input widgets and return the scenario as a one-row DataFrame."""
+    # Default for the checkbox; the randomizer can overwrite it
+    st.session_state.setdefault("ismilitary", True)
+
+    temporal, operational, target = st.columns(3)
+
+    with temporal:
+        st.subheader("Temporal Context")
+        year = st.slider("Year of Incident", YEAR_MIN, YEAR_MAX, key="Year")
+        month = st.selectbox(
+            "Month of Incident", options=list(range(1, 13)),
+            format_func=lambda number: MONTHS[number - 1], key="Month"
+        )
+
+    with operational:
+        st.subheader("Operational Characteristics")
+        region = st.selectbox("Region of Incident", options=options["Region"], key="Region")
+        attack_type = st.selectbox("Attack Method", options=options["Attack_Type"], key="Attack_Type")
+        weapon_type = st.selectbox("Weapon Used", options=options["Weapon_Type"], key="Weapon_Type")
+
+    with target:
+        st.subheader("Target Profile")
+        st.markdown("<br>", unsafe_allow_html=True)
+        is_military = st.checkbox("Target is Military Personnel", key="ismilitary")
+        nationality = st.selectbox("Target Nationality", options=options["Nationality"], key="Nationality")
+
+    return pd.DataFrame([{
+        'Year': year,
+        'Month': month,
+        'Region': region,
+        'Attack_Type': attack_type,
+        'Weapon_Type': weapon_type,
+        'ismilitary': int(is_military),
+        'Nationality': nationality
+    }])[FEATURES]
+
+
+def show_recorded_outcome(input_df):
+    """Show what happened, if the inputs still match the randomly picked real incident."""
+    recorded = st.session_state.get("recorded")
+    if recorded and input_df.iloc[0].to_dict() == recorded["inputs"]:
+        result = "succeeded" if recorded["outcome"] == 1 else "failed"
+        st.info(f"Recorded outcome of this real incident: the attack **{result}**.")
+
+
+def show_prediction(name, saved_model, input_df):
+    """Show one model's prediction and feature table. Returns the prediction, or None."""
+    model_type, _, table_title = MODELS[name]
+    st.subheader(name)
+    st.caption(model_type)
+
+    if saved_model is None:
         st.error("Model file not found: run notebooks/eda.ipynb first")
         return None
 
-    # Load model
-    saved_data = load_model(model_path, model_path.stat().st_mtime)
-    model = saved_data['model']
-    metadata = saved_data['metadata']
-    coefficients = saved_data['coefficients']
+    prediction, confidence = predict_w_model(saved_model, input_df)
+    if prediction == 1:
+        text, color, symbol = "Likely to succeed", "#1f77b4", "✅"  # blue
+    else:
+        text, color, symbol = "Likely to fail", "#ff7f0e", "❌"  # orange
+    st.markdown(
+        f"<span style='color:{color}; font-weight:bold'>{symbol} {text} "
+        f"({confidence * 100:.2f}% Confidence)</span>",
+        unsafe_allow_html=True
+    )
 
-    # Make prediction
-    prediction = model.predict(streamlit_input)
-    confidence = model.predict_proba(streamlit_input)
-    confidence_score = confidence[0][prediction[0]]
+    with st.expander(table_title):
+        st.dataframe(saved_model['coefficients'], width="stretch")
+    return prediction
 
-    # Human-readable interpretation
-    interpretation = "Likely to succeed" if prediction[0] == 1 else "Likely to fail"
 
-    # Color-blind friendly color
-    color = "#2ca02c" if prediction[0] == 1 else "#d62728"  # green/red alternative
-    symbol = "✅" if prediction[0] == 1 else "❌"
+def show_all_predictions(saved_models, input_df):
+    """Run every model side by side and summarize how many predict success."""
+    predictions = []
+    for column, (name, saved) in zip(st.columns(len(saved_models)), saved_models.items()):
+        with column:
+            predictions.append(show_prediction(name, saved, input_df))
 
-    # Display in Streamlit
-    st.markdown(f"<span style='color:{color}; font-weight:bold'>{symbol} {interpretation} ({confidence_score*100:.2f}% Confidence)</span>", unsafe_allow_html=True)
+    ran = [p for p in predictions if p is not None]
+    if ran:
+        st.write(f"**{sum(ran)} of {len(ran)}** models predict success.")
 
-    return {
-        "model_name": metadata.get('model_name', model_path),
-        "prediction": interpretation,
-        "confidence": confidence_score,
-        "coefficients": coefficients
-    }
+
+def show_dataset(df):
+    """Dataset tab."""
+    st.title("Dataset")
+    source, cleaned, limits = st.columns(3)
+
+    with source:
+        st.subheader("Source & References")
+        st.markdown(
+            "**Authors:** The Study of Terrorism and Responses to Terrorism (START)  \n"
+            "**Dataset:** [Global Terrorism Database (GTD)](https://www.kaggle.com/datasets/START-UMD/gtd)  \n"
+            "**Additional Resources:**  \n"
+            "[GTD Codebook](https://www.start.umd.edu/sites/default/files/2024-10/Codebook.pdf)  \n"
+            "[UMD START – GTD Portal](https://www.start.umd.edu/data-tools/GTD#Top)"
+        )
+
+    with cleaned:
+        st.subheader("Cleaned Dataset")
+        st.markdown(
+            "- Numerical Columns: [Year, Month, ismilitary, success]  \n"
+            "- Categorical Columns: [Region, Attack_Type, Weapon_Type, Nationality]  \n"
+            f"- Rows, Columns After Cleaning: {df.shape}"
+        )
+
+    with limits:
+        st.subheader("Dataset Scope & Limits")
+        st.markdown(
+            "- Historical terrorism data stops at 2017  \n"
+            "- Reporting bias may lead to underreported incidents  \n"
+            "- Suitable for training, pattern analysis, and baseline risk modeling for global terrorism"
+        )
+
+    st.dataframe(df)
