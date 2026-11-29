@@ -19,6 +19,7 @@
   - [Model Fitting](#model-fitting)
   - [Joblib](#joblib)
 - [Streamlit](#streamlit)
+- [v2 Results](#v2-results)
 - [Limitations](#limitations)
 - [Lessons Learned](#lessons-learned)
 - [Future Directions](#future-directions)
@@ -149,14 +150,22 @@ Run `notebooks/eda.ipynb` from the top. Skip the code cells in **Note: Grid Sear
 - Running and saving the notebook changes it and the image files in `img/`. To put the originals back, run `git restore img notebooks` from the repository folder.
 - `notebooks/mvp_test.ipynb` is a test notebook. It does not create models, and it needs Nova's model file.
 
-**7. Run the app**
+**7. Train the v2 model (optional)**
+
+```bash
+python src/train.py --model hgb --tune
+```
+
+This takes seconds and creates HGB, the fourth model in the app.
+
+**8. Run the app**
 
 ```bash
 cd src
 streamlit run app.py --server.address localhost
 ```
 
-The app runs Scout, Vanguard and Nova side by side. If a model file is missing, that model tells you to run the notebook first. **Randomize inputs** fills in a scenario.
+The app runs Scout, Vanguard, Nova and HGB side by side. If a model file is missing, that model tells you how to create it. **Randomize inputs** fills in a scenario.
 
 > **Security:** keep `--server.address localhost`. Without it, Streamlit listens on your whole local network.
 
@@ -293,7 +302,7 @@ cd src
 streamlit run app.py --server.address localhost
 ```
 
-The TRA landing page organizes seven features/columns into three user-interactive input sections: **Temporal Context**, **Operational Characteristics**, and **Target Profile**. After the user provides input across all three sections, TRA uses three preserved models — **Scout**, **Vanguard**, and **Nova** — returning a predicted outcome (success or failure) with a confidence score.
+The TRA landing page organizes seven features/columns into three user-interactive input sections: **Temporal Context**, **Operational Characteristics**, and **Target Profile**. After the user provides input across all three sections, TRA uses four preserved models — **Scout**, **Vanguard**, **Nova**, and **HGB** (see [v2 Results](#v2-results)) — returning a predicted outcome (success or failure) with a confidence score.
 
 ![Homepage](img/tra_homepage.png)
 
@@ -312,11 +321,43 @@ Scout's largest coefficient overall is Year (−2.35).
 
 Random forest impurity importance favors numeric features like Month and Year, which have near-zero correlation with success (0.00 and −0.08 in the heatmap).
 
+## v2 Results
+
+The results above are the original capstone. v2 asks one question: can a model find more **failed** attacks, the minority class? Rules were fixed before each run, and every experiment is in [reports/experiments.md](reports/experiments.md).
+
+1. **First test: no meaningful improvement.** The rule needed at least 0.03 more failed-attack recall than Vanguard, with precision of at least 0.50. The best candidate, histogram gradient boosting (HGB), gained 0.005 on validation rows.
+2. **Follow-up test: HGB passed.** The first rule compared models held to a precision floor with a Vanguard that had none. A second rule compared both at the same precision, once, on the test rows:
+
+| Model (tuned threshold) | Accuracy | Failed attacks caught | Failed: precision / recall / F1 |
+|---|---|---|---|
+| Vanguard | 89.28% | 817 of 4,012 | 0.539 / 0.204 / 0.296 |
+| HGB | 89.39% | 1,108 of 4,012 | 0.538 / 0.276 / 0.365 |
+
+The majority baseline is still 88.96%. The gain in recall is 0.073 (95% interval 0.060 to 0.086). HGB still misses 2,904 of 4,012 failed attacks, and against the published Vanguard (996 caught) the gain is 0.028, under the bar. The first rule said to ship no new model in that case. I added HGB to the app after the follow-up, to show the trade-off beside the original models. [MODEL_CARD.md](MODEL_CARD.md) covers its limits.
+
+### Run the v2 scripts
+
+```bash
+python src/train.py --model vanguard --lock
+python src/train.py --model hgb --tune
+python src/evaluate.py --model hgb
+python src/experiments.py
+```
+
+### Run the tests
+
+The tests use fake data, so they run without the GTD:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Limitations
 
 - The data ends in 2017.
 - Reporting bias may lead to underreported incidents.
-- The 7 features carry little signal: no model beats the baseline by half a percentage point.
+- The 7 features carry little signal: no model beats the test baseline accuracy by half a percentage point.
 - The confidence score is the model's own score. It has not been calibrated.
 - This is a training and learning tool, not for operational decisions.
 - START's terms allow non-commercial research but restrict redistribution of the raw data, so the data is not included.
