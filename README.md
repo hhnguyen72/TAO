@@ -90,11 +90,15 @@ The dataset contains **181,691 incidents × 135 attributes**. I wrote two functi
 ### Crediting Dataset
 
 The original Global Terrorism Database (GTD) contains over 180,000 records with 135 columns, and the CSV exceeds GitHub’s file size limits. 
-START also [licenses the GTD for non-commercial research and restricts redistribution of the raw data](https://www.start.umd.edu/gtd-terms). For both reasons, the dataset is not included in this repository.
+START also [licenses the GTD for non-commercial research and does not allow the raw data to be posted publicly](https://www.start.umd.edu/gtd-terms). For both reasons, the dataset is not included in this repository.
 
 > **Dataset:** Global Terrorism Database (**GTD**)  
 **Authors/Maintainers:** Study of Terrorism and Responses to Terrorism (**START**), University of Maryland  
 **Data Collected:** Historical terrorist incidents worldwide, including attack types, targets, perpetrators, and outcomes
+
+**Citation:** START (National Consortium for the Study of Terrorism and Responses to Terrorism). (2022). Global Terrorism Database, 1970 - 2020 [data file]. https://www.start.umd.edu/data-tools/GTD
+
+Copyright University of Maryland 2022. This project uses an earlier release from Kaggle that covers 1970 to 2017.
 
 **Additional Resources:**
 - [GTD Codebook](https://www.start.umd.edu/sites/default/files/2024-10/Codebook.pdf)
@@ -184,7 +188,16 @@ The authors/maintainers have already cleaned and formatted the dataset; so, I wo
 - Renamed 6 columns for clarity
 - Created 1 derived column ['ismilitary'] based on targttype1_txt  
 
-![CleanDataset](img/clean_df.png)
+| Column | Type | Meaning |
+|---|---|---|
+| Year | number | Year of the incident (1970 to 2017) |
+| Month | number | Month of the incident (0 = unknown) |
+| Region | text | One of 12 world regions |
+| Attack_Type | text | One of 9 attack types |
+| Weapon_Type | text | One of 12 weapon types |
+| ismilitary | 0 or 1 | 1 if the target was military |
+| Nationality | text | Nationality of the target (some missing) |
+| success | 0 or 1 | Target column: 1 = successful, 0 = failed |
 
 ### Data Visualization
 
@@ -202,7 +215,7 @@ This bar graph compares military and non-military incidents by region.
 
 ## Models Selected
 
-I used classification models to predict an outcome (success or failure) with a confidence score. In the GTD, success means the attack took place, not that it caused casualties. I also tried regression, but it was the wrong tool for a yes/no target.
+I used classification models to predict an outcome (success or failure) with a confidence score. Success follows the GTD's own coding. Failed attacks were attempted but not recorded as successful. I also tried regression, but it was the wrong tool for a yes/no target.
 
 **Classification models used for the MVP:**
 
@@ -363,7 +376,7 @@ python -m pytest
 - The 7 features carry little signal: no model beats the test baseline accuracy by half a percentage point.
 - The confidence score is the model's own score. It has not been calibrated.
 - This is a training and learning tool, not for operational decisions.
-- START's terms allow non-commercial research but restrict redistribution of the raw data, so the data is not included.
+- START's terms allow non-commercial research but do not allow the raw data to be posted publicly, so the data is not included.
 
 
 ## Lessons Learned
@@ -376,7 +389,7 @@ From this capstone, I learned how to build end-to-end ML workflows—from data c
 
 ## Future Directions
 
-While the current MVP iteration provides a **live demonstration** of an interactive risk assessment with fixed dataset, it only calculates a **single scenario** at a time. **MVP+** could incorporate **fixed input(s) with variation(s)** to evaluate how the model's confidence and accuracy change across different input variations. Further development could include generating a **printable, reportable output** and data visualization(s) with a standardized template, allowing users to document and share the assessment results effectively to non-technical audiences. **MVP++** could explore **live data integration** to support real-world security decision-making; however, **data sovereignty and regulatory constraints** may pose significant challenges.
+While the current MVP iteration provides a **local demonstration** of an interactive risk assessment with fixed dataset, it only calculates a **single scenario** at a time. **MVP+** could incorporate **fixed input(s) with variation(s)** to evaluate how the model's confidence and accuracy change across different input variations. Further development could include generating a **printable, reportable output** and data visualization(s) with a standardized template, allowing users to document and share the assessment results effectively to non-technical audiences. **MVP++** could explore **live data integration** for training scenarios; however, **data sovereignty and regulatory constraints** may pose significant challenges.
 
 ## If I Continued
 
