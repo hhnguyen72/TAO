@@ -5,13 +5,13 @@ import joblib
 # Remember streamlit run .py
 
 # loading script
-from streamlit_script import loading_df, input_data_sl, predict_w_model
-df = loading_df()
+from streamlit_script import MODEL_DIR, loading_df, input_data_sl, predict_w_model
 
+# Scout is first, so it is the default model
 models_path = {
-    "Best Model - Nova" : '../model/bm_terrorist_success_rate.joblib',
-    "Random Forrest Classification - Vanguard " : '../model/rfc_terrorist_success_rate.joblib',
-    "Logistic Regression - Scout" : '../model/lg_terrorist_success_rate.joblib'
+    "Logistic Regression - Scout" : MODEL_DIR / 'lg_terrorist_success_rate.joblib',
+    "Random Forrest Classification - Vanguard " : MODEL_DIR / 'rfc_terrorist_success_rate.joblib',
+    "Best Model - Nova" : MODEL_DIR / 'bm_terrorist_success_rate.joblib'
 }
 
 st.set_page_config(
@@ -19,6 +19,8 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+df = loading_df()
 tab1, tab2 = st.tabs(["Model", "Dataset"])
 
 with tab1:
@@ -33,11 +35,12 @@ with tab1:
     selected_model_path = models_path[selected_model_name]
     model_result = predict_w_model(streamlit_input, selected_model_path)
 
-    st.write("Model Coefficients:")
-    st.dataframe(
-        model_result['coefficients'],
-        use_container_width=True
-    )
+    if model_result is not None:
+        st.write("Model Coefficients:")
+        st.dataframe(
+            model_result['coefficients'],
+            use_container_width=True
+        )
 
 
 with tab2:

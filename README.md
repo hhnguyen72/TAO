@@ -7,17 +7,19 @@
   - [Pre-Data Cleaning](#pre-data-cleaning)
 - [Reproducibility & Setup](#reproducibility--setup)
   - [Crediting Dataset](#crediting-dataset)
-  - [Environment Setup](#environment-setup)
+  - [Quick Start](#quick-start)
 - [Exploratory Data Analysis](#exploratory-data-analysis)
   - [Data Cleaning](#data-cleaning)
   - [Data Visualization](#data-visualization)
 - [Models Selected](#models-selected)
+  - [Results](#results)
   - [Confusion Matrix](#confusion-matrix)
 - [Data Pipeline](#data-pipeline)
   - [Preprocessor](#preprocessor)
   - [Model Fitting](#model-fitting)
   - [Joblib](#joblib)
 - [Streamlit](#streamlit)
+- [Limitations](#limitations)
 - [Lessons Learned](#lessons-learned)
 - [Future Directions](#future-directions)
 
@@ -33,7 +35,7 @@ How can we model insights from historical terrorist incidents to enhance trainin
     
 **Minimum Viable Product (MVP)**
 
-The Terrorist Risk Assessor (**TRA**) consists of trained machine learning classification models deployed through an interactive Streamlit application. Streamlit enables rapid web-based deployment, allowing live demonstrations through a simple and accessible user interface. Users can interact with historical or hypothetical incident parameters and see how changes affect predicted attack outcomes. The MVP is intended as a complementary analytical tool, supporting Terrorist Risk Assessment by enhancing risk awareness and analytical reasoning rather than replacing human judgment.
+The Terrorist Risk Assessor (**TRA**) consists of trained machine learning classification models used through an interactive Streamlit application that runs locally. Streamlit gives it a simple and accessible user interface. Users can interact with historical or hypothetical incident parameters and see how changes affect predicted attack outcomes. The MVP is intended as a complementary analytical tool, supporting Terrorist Risk Assessment by enhancing risk awareness and analytical reasoning rather than replacing human judgment.
 
 
 ### Pre-Data Cleaning 
@@ -82,44 +84,81 @@ The dataset contains **181,691 incidents × 135 attributes**. I wrote two functi
 
 ### Crediting Dataset
 
-The original Global Terrorism Database (GTD) contains over 180,000 records with 135 columns, which exceeds GitHub’s file size limits. 
-Therefore, the dataset is not included in this repository.
+The original Global Terrorism Database (GTD) contains over 180,000 records with 135 columns, and the CSV exceeds GitHub’s file size limits. 
+START also [licenses the GTD for non-commercial research and restricts redistribution of the raw data](https://www.start.umd.edu/gtd-terms). For both reasons, the dataset is not included in this repository.
 
 > **Dataset:** Global Terrorism Database (**GTD**)  
 **Authors/Maintainers:** Study of Terrorism and Responses to Terrorism (**START**), University of Maryland  
 **Data Collected:** Historical terrorist incidents worldwide, including attack types, targets, perpetrators, and outcomes
 
-To replicate this project:
-1. Create a data/ folder in the repository
-
-> mkdir data
-
-2. Download the GTD dataset CSV from Kaggle:
-
-> https://www.kaggle.com/datasets/START-UMD/gtd
-
-3. Place the downloaded CSV file into the data/ folder
-
-> Example: data/globalterrorismdb_0718dist.csv
-
-**Additional Resources:**   
-- [GTD Codebook](https://www.start.umd.edu/gtd/)  
+**Additional Resources:**
+- [GTD Codebook](https://www.start.umd.edu/sites/default/files/2024-10/Codebook.pdf)
 - [UMD START – GTD Portal](https://www.start.umd.edu/gtd/)
 
+### Quick Start
 
+Tested on Windows 11 with Python 3.10. macOS and Linux are untested.
 
-## Environment Setup
+**1. Clone the repository**
 
-To replicate the environment exactly, run:
+```bash
+git clone https://github.com/hhnguyen72/terrorism.git
+cd terrorism
+```
 
-    bash
+**2. Create the data and model folders**
 
-    1. Create the Conda environment from the YAML file
-    conda env create -f ml_global_terror_env.yml
+```bash
+mkdir data
+mkdir model
+```
 
-    2. Activate the environment
-    conda activate ml_global_terror_env
-    
+**3. Download the dataset**
+
+Download the GTD CSV from [Kaggle](https://www.kaggle.com/datasets/START-UMD/gtd) (needs a free Kaggle login) and save it as `data/globalterrorismdb_0718dist.csv`.
+
+**4. Create the environment (conda or pip)**
+
+Conda:
+
+```bash
+conda env create -f environment.yml
+conda activate tao
+```
+
+Or pip, inside a Python 3.10 virtual environment:
+
+```bash
+pip install -r requirements.txt
+```
+
+Use this same environment for the notebook and the app. Models saved with scikit-learn 1.6.1 do not load in 1.7.2.
+
+**5. Select the kernel**
+
+Open `notebooks/eda.ipynb` in VS Code or Jupyter and select the Python environment from step 4 as the kernel.
+
+**6. Train the models**
+
+Run `notebooks/eda.ipynb` from the top. Skip the code cells in **Note: Grid Search** unless you want Nova, then continue from **Confusion Matrix**.
+
+- This creates Scout and Vanguard in `model/`. Each trained in under 15 seconds on the test PC.
+- Nova needs the grid search, which takes 30 to 73 minutes according to the notes in the notebook. It uses all CPU cores.
+- A `DtypeWarning` about mixed types is expected.
+- The chart cells rewrite image files in `img/`. To put the originals back, run `git restore img` from the repository folder.
+- `notebooks/mvp_test.ipynb` is a test notebook. It does not create models, and it needs Nova's model file.
+
+**7. Run the app**
+
+```bash
+cd src
+streamlit run app.py --server.address localhost
+```
+
+The app opens on Scout. If a model file is missing, the app tells you to run the notebook first.
+
+> **Security:** keep `--server.address localhost`. Without it, Streamlit listens on your whole local network.
+
 
 ## Exploratory Data Analysis
 
@@ -128,8 +167,8 @@ To replicate the environment exactly, run:
 The authors/maintainers have already cleaned and formatted the dataset; so, I worked with the pre-processed dataset. Key steps performed on the dataset:
 
 - Checked for Duplicates: None found
-- Selected 7 columns out of 135 for target and features
-- Renamed 7 columns for clarity
+- Selected 7 features and 1 target
+- Renamed 6 columns for clarity
 - Created 1 derived column ['ismilitary'] based on targttype1_txt  
 
 ![CleanDataset](img/clean_df.png)
@@ -138,19 +177,19 @@ The authors/maintainers have already cleaned and formatted the dataset; so, I wo
 
 **Note:** The graphs in this section are **statistical representation**.
 
-This line graph provides **contextual setting for the TAO**, establishing the thematic atmosphere to show how **9/11 played a historically influential role** in the rise of recorded terrorist incidents. 
+This line graph shows recorded incidents against **military targets** per year, not all incidents, despite its title.
 
 ![Timeline](img/timeline.png)
 
 
-This bar graph is to take further analysis of the timegraph above into a different perspective with showing distrubtion of recorded incidents among regions.
+This bar graph compares military and non-military incidents by region.
 
 ![Region](img/terrorist_incidents_by_region.png)
 
 
 ## Models Selected
 
-To calculate the probability of a terrorist attack's success, I used  classification models to predict and label the success rate based on user input. I also experimented with predictive (regression) model; however, since the target is categorical rather than continuous, the accuracy was extremely low.  
+I used classification models to predict an outcome (success or failure) with a confidence score. In the GTD, success means the attack took place, not that it caused casualties. I also tried regression, but it was the wrong tool for a yes/no target.
 
 **Classification models used for the MVP:**
 
@@ -168,14 +207,34 @@ The heatmap below shows correlations between the selected features and the targe
 
 ![Heatmap](img/heatmap_features.png)
 
+### Results
+
+The test set has 36,339 incidents: 4,012 failed and 32,327 successful (80/20 stratified split, `random_state=42`). Always predicting "success" scores **88.96%**.
+
+| Model | Accuracy | Failed attacks caught | Failed: precision / recall / F1 | Successful: precision / recall / F1 |
+|---|---|---|---|---|
+| Scout (logistic regression) | 89.29% | 263 of 4,012 | 0.649 / 0.066 / 0.119 | 0.896 / 0.996 / 0.943 |
+| Vanguard (random forest) | 89.11% | 1,000 of 4,012 | 0.514 / 0.249 / 0.336 | 0.912 / 0.971 / 0.941 |
+| Nova (tuned random forest)* | 89% | recall 0.26 of 4,012 | 0.51 / 0.26 / 0.34 | 0.91 / 0.97 / 0.94 |
+
+\* Nova's numbers are from the saved run's classification report in `notebooks/eda.ipynb`, which is rounded to two decimals.
+
+**All three models beat the baseline by less than half a percentage point.** The hard, valuable problem is the minority class: failed attacks. Nova's grid search optimized precision on the majority class (success), but recall on failed attacks is the metric that matters.
+
+Vanguard has no fixed seed, so its numbers change slightly each run.
+
 ### Confusion Matrix
 
 The confusion matrices below show how well the corresponding classification model predicted between successful and prevented terrorist incidents.
 
->- True Positives (top-left) indicate the model correctly predicted the attacks as unsuccessful.
->- False Positives (top-right) indicate the model incorrectly predicted the attacks as unsucessful 
->- True Negatives (bottom-right) indicate the model correctly predicted the attacks as successful.
->- False Negatives (bottom-left) indicate the model incorrectly predicted the attacks as sucessful
+Rows are actual outcomes and columns are predictions. "Positive" means success.
+
+- **Top-left (true negative):** failed attack, predicted failed
+- **Top-right (false positive):** failed attack, predicted successful
+- **Bottom-left (false negative):** successful attack, predicted failed
+- **Bottom-right (true positive):** successful attack, predicted successful
+
+The second image is the untuned random forest (Vanguard) from an earlier run (990 failed attacks caught), although its title mentions hyperparameters.
 
 ![cm_lr](img/cm_lr.png)
 ![cm_rfc](img/cm_rf.png)
@@ -201,43 +260,39 @@ Afterwards, I implemented the fit_log_reg() and fit_rfc_model() functions (locat
 >- Print the model’s accuracy score
 >- Extract feature importances or model coefficients for interpretation
 
-I also performed hyperparameter tuning for the Random Forest model (bm) to optimize performance, including parameters like the number of estimators, maximum depth, and minimum samples per leaf. This ensures the model achieves better accuracy and generalization.
+I also performed hyperparameter tuning for the Random Forest model (bm), covering the number of trees, maximum depth, features per split and minimum samples to split, scored on precision of the majority class. It did not improve accuracy over the untuned forest.
 
 
 ### Joblib
 
-> **Important:** Trained model files are not included in this repository because they exceed GitHub’s file size limits. You must first run `notebooks/eda.ipynb` to generate the models locally. Model generation may take several minutes depending on hardware specifications, especially when running hyperparameter tuning.
+Trained model files are not included in this repository. See [Quick Start](#quick-start) to generate them.
 
-To generate the models:
-1. Open `notebooks/eda.ipynb`
-2. Run mkdir `model` in terrorism repo
-3. Run the notebook sequentially, starting from **Building the ML Model with Pipeline**
-4. Continue running all cells until the **Confusion Matrix** section
-
-
-After fitting and evaluating my three models (log_reg, rfc, and bm), I preserved the trained models and their corresponding metadata using joblib to enable reproducibility and deployment.
+After fitting and evaluating my three models (log_reg, rfc, and bm), I preserved the trained models and their corresponding metadata using joblib so the app can load them.
 
 >- Model Name and Trained Date
 >- Training Data Description
->- Accuracy score/success rate
+>- Accuracy
 >- Author Information
+
+The saved metadata hard-codes the trained date and the 0.89 accuracy. The files in `model/` may come from different runs.
 
 
 ## Streamlit
 
 Important: Before launching the Streamlit app, ensure you have:
 - The GTD dataset CSV in the data/ folder
-- The trained model files in the model/ folder (generated by running notebooks/mvp_testing.ipynb)
+- The trained model files in the model/ folder. Models come from `notebooks/eda.ipynb`; see [Quick Start](#quick-start)
 
 ---
 
-Streamlit provides a quick, deployable alternative to traditional front-end web development for showcasing interactive applications. Launch the Streamlit application from the `src` folder:
+Streamlit provides a quick alternative to traditional front-end web development for showcasing interactive applications. Launch the Streamlit application from the `src` folder:
 
-    bash
-    cd src
-    streamlit run streamlit.py
+```bash
+cd src
+streamlit run app.py --server.address localhost
+```
 
-The TRA landing page organizes seven features/columns into three user-interactive input sections: **Temporal Context**, **Operational Characteristics**, and **Target Profile**. After the user provides input across all three sections, TRA uses three preserved models — **Scout**, **Vanguard**, and **Nova** — to simulate a real-world decision-support workflow, returning a predicted confidence level for whether an attack would be successful or not.
+The TRA landing page organizes seven features/columns into three user-interactive input sections: **Temporal Context**, **Operational Characteristics**, and **Target Profile**. After the user provides input across all three sections, TRA uses three preserved models — **Scout**, **Vanguard**, and **Nova** — returning a predicted outcome (success or failure) with a confidence score.
 
 ![Homepage](img/tra_homepage.png)
 
@@ -245,20 +300,34 @@ Coefficients/Feature importance for each model is accessible in the Streamlit ap
 
 ![Model_Coeff](img/tra_coeff.png)
 
-| Model (Type)                 | Top Features / Coefficients (Head 5) |
+| Model (Type)                 | Five largest positive coefficients / top 5 importances |
 |-------------------------------|-------------------------------------|
-| Scout (Logistic Regression)   | Attack_Type_Hostage_Barricade, Nationality_Syria, Nationality_Thailand, Nationality_Myanmar, Nationality_Corsica, Nationality_Mexico |
+| Scout (Logistic Regression)   | Attack_Type_Hostage Taking (Barricade Incident), Nationality_Syria, Nationality_Thailand, Nationality_Myanmar, Nationality_Corsica |
 | Vanguard (Random Forest)      | Year, Month, Attack_Type_Assassination, Weapon_Type_Explosives, IsMilitary |
 | Nova (Random Forest w/ Tuning)| Month, Year, Weapon_Type_Explosives, Attack_Type_Assassination, IsMilitary |
 
 
+Scout's largest coefficient overall is Year (−2.35).
+
+Random forest impurity importance favors numeric features like Month and Year, which have near-zero correlation with success (0.00 and −0.08 in the heatmap).
+
+## Limitations
+
+- The data ends in 2017.
+- Reporting bias may lead to underreported incidents.
+- The 7 features carry little signal: no model beats the baseline by half a percentage point.
+- The confidence score is the model's own score. It has not been calibrated.
+- This is a training and learning tool, not for operational decisions.
+- START's terms allow non-commercial research but restrict redistribution of the raw data, so the data is not included.
+
+
 ## Lessons Learned
 
-Feedback highlighted that my early implementation relied heavily on hard-coding, which limited scalability and maintainability. To address this, I began restructuring the project by converting **src/** into a Python package, centralizing configuration in a **constants.py** module to avoid magic strings, and planning to **split library.py into focused utility modules**. I intentionally paused major refactoring after completing the capstone because I wanted the project to reflect my learning journey, but I will revisit these improvements if a future opportunity requires it.
+Feedback highlighted that my early implementation relied heavily on hard-coding, which limited scalability and maintainability. I planned to convert src/ into a Python package, centralize configuration in a constants.py module, and split library.py, but those changes were planned, not done. I kept the current structure because it reflects my learning journey.
 
-Deploying TRA via Streamlit taught me the importance of writing clean, maintainable scripts. Early in the project, I relied on a **single library.py** file imported across notebooks and scripts, which made dependencies hard to track and files difficult to manage. To improve workflow clarity, I separated Streamlit-specific functions into **streamlit_script.py** while keeping core app logic in **streamlit.py**. This reduced file length, clarified dependencies, and made the app easier to maintain.
+Building TRA with Streamlit taught me the importance of writing clean, maintainable scripts. Early in the project, I relied on a **single library.py** file imported across notebooks and scripts, which made dependencies hard to track and files difficult to manage. To improve workflow clarity, I separated Streamlit-specific functions into **streamlit_script.py** while keeping core app logic in **app.py** (originally streamlit.py). This reduced file length, clarified dependencies, and made the app easier to maintain.
 
-From this capstone, I learned how to build end-to-end ML workflows—from data cleaning and modeling to scalable deployment and stakeholder briefing—using a large, real-world dataset. Experimenting with inferential and classification models to evaluate precision, accuracy, recall, and F1 score helped me understand trade-offs and select the most appropriate approach. After the capstone, I’ve been improving my skills through **Google Skill Cloud learning paths** focused on GenAI application development with Gemini, BigQuery ML + Gemini inference, and end-to-end GenAI app deployment on Google Cloud.
+From this capstone, I learned how to build end-to-end ML workflows—from data cleaning and modeling to a local app and stakeholder briefing—using a large, real-world dataset. Experimenting with inferential and classification models to evaluate precision, accuracy, recall, and F1 score helped me understand trade-offs and select the most appropriate approach. After the capstone, I’ve been improving my skills through **Google Cloud Skills Boost learning paths** focused on GenAI application development with Gemini, BigQuery ML + Gemini inference, and end-to-end GenAI app deployment on Google Cloud.
 
 ## Future Directions
 

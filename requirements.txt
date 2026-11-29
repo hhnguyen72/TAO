@@ -1,0 +1,15 @@
+# Tested on Windows 11 with Python 3.10.19
+# Train the models and run the app with the same scikit-learn version.
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+scikit-learn==1.7.2
+imbalanced-learn==0.14.2
+joblib==1.6.0
+matplotlib==3.10.9
+seaborn==0.13.2
+plotly==7.2.0
+statsmodels==0.15.0
+streamlit==1.65.0
+# Needed to run the notebooks in Jupyter / VS Code
+ipykernel==7.3.0

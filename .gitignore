@@ -8,3 +8,10 @@ model/*.joblib
 
 # Python cache
 __pycache__/
+
+# Local model files and test notes
+model/
+_test_notes/
+
+# Local editor and tool config
+.claude/

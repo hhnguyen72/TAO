@@ -4,9 +4,15 @@ import streamlit as st
 import joblib
 from pathlib import Path
 
+# Paths are built from this file's location, so the app runs from any folder
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_PATH = REPO_ROOT / "data" / "globalterrorismdb_0718dist.csv"
+MODEL_DIR = REPO_ROOT / "model"
+
+
+@st.cache_data
 def loading_df():
-    data_path = Path("../data/globalterrorismdb_0718dist.csv")
-    df = pd.read_csv(data_path)
+    df = pd.read_csv(DATA_PATH)
 
     # Rename columns for ML use
     df = df.rename(columns={
@@ -72,9 +78,20 @@ def input_data_sl(df):
     return input_data_df
 
 
+@st.cache_resource
+def load_model(model_path, modified_time):
+    # modified_time is part of the cache key, so a retrained file is reloaded
+    return joblib.load(model_path)
+
+
 def predict_w_model(streamlit_input, model_path):
-# Load model
-    saved_data = joblib.load(model_path)
+    model_path = Path(model_path)
+    if not model_path.exists():
+        st.error("Model file not found: run notebooks/eda.ipynb first")
+        return None
+
+    # Load model
+    saved_data = load_model(model_path, model_path.stat().st_mtime)
     model = saved_data['model']
     metadata = saved_data['metadata']
     coefficients = saved_data['coefficients']
