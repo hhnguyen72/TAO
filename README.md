@@ -1,6 +1,8 @@
 # Threat Assessment Operations (TAO) 
 ## Hung Nguyen, Supra Coder DDI (Data & Development Immersive) Cohort 13 Capstone
 
+**Project status: complete (v2).**
+
 ## Table of Contents
 - [Overview](#overview)
   - [Project Proposal](#project-proposal)
@@ -23,6 +25,7 @@
 - [Limitations](#limitations)
 - [Lessons Learned](#lessons-learned)
 - [Future Directions](#future-directions)
+- [If I Continued](#if-i-continued)
 - [License](#license)
 
 ## Overview
@@ -187,7 +190,7 @@ The authors/maintainers have already cleaned and formatted the dataset; so, I wo
 
 **Note:** The graphs in this section are **statistical representation**.
 
-This line graph shows recorded incidents against **military targets** per year, not all incidents, despite its title.
+This line graph shows recorded incidents against **military targets** per year, not all incidents.
 
 ![Timeline](img/timeline.png)
 
@@ -313,8 +316,8 @@ Coefficients/Feature importance for each model is accessible in the Streamlit ap
 | Model (Type)                 | Five largest positive coefficients / top 5 importances |
 |-------------------------------|-------------------------------------|
 | Scout (Logistic Regression)   | Attack_Type_Hostage Taking (Barricade Incident), Nationality_Syria, Nationality_Thailand, Nationality_Myanmar, Nationality_Corsica |
-| Vanguard (Random Forest)      | Year, Month, Attack_Type_Assassination, Weapon_Type_Explosives, IsMilitary |
-| Nova (Random Forest w/ Tuning)| Month, Year, Weapon_Type_Explosives, Attack_Type_Assassination, IsMilitary |
+| Vanguard (Random Forest)      | Year, Month, Attack_Type_Assassination, Weapon_Type_Explosives, ismilitary |
+| Nova (Random Forest w/ Tuning)| Month, Year, Weapon_Type_Explosives, Attack_Type_Assassination, ismilitary |
 
 
 Scout's largest coefficient overall is Year (−2.35).
@@ -374,6 +377,17 @@ From this capstone, I learned how to build end-to-end ML workflows—from data c
 ## Future Directions
 
 While the current MVP iteration provides a **live demonstration** of an interactive risk assessment with fixed dataset, it only calculates a **single scenario** at a time. **MVP+** could incorporate **fixed input(s) with variation(s)** to evaluate how the model's confidence and accuracy change across different input variations. Further development could include generating a **printable, reportable output** and data visualization(s) with a standardized template, allowing users to document and share the assessment results effectively to non-technical audiences. **MVP++** could explore **live data integration** to support real-world security decision-making; however, **data sovereignty and regulatory constraints** may pose significant challenges.
+
+## If I Continued
+
+These ideas were deliberately left out, so the project could be finished and its claims checked:
+
+- Choose models with a time-based split, not only check the winner with one
+- Check performance by region and nationality
+- Calibrate the confidence scores
+- Tune the gradient boosting settings
+- Add features known before the outcome, after checking each one for leakage
+- Compare newer data, if a license allows it
 
 ## License
 
