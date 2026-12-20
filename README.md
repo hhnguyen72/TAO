@@ -111,8 +111,8 @@ Tested on Windows 11 with Python 3.10. macOS and Linux are untested.
 **1. Clone the repository**
 
 ```bash
-git clone https://github.com/hhnguyen72/terrorism.git
-cd terrorism
+git clone https://github.com/hhnguyen72/TAO.git
+cd TAO
 ```
 
 **2. Create the data and model folders**
